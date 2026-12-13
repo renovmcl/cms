@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Construction Dashboard - Société Bâtiment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0F1923;
+  --card:#1A2732;
+  --card-hover:#1E3040;
+  --border:#2A3F52;
+  --text:#E8EDF2;
+  --text-muted:#8899A6;
+  --accent:#FF6B35;
+  --accent2:#00C9A7;
+  --accent3:#3B82F6;
+  --danger:#EF4444;
+  --warning:#F59E0B;
+  --success:#10B981;
+  --radius:10px;
+}
+body{font-family:'Inter',-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.kpi-value,.topbar-left h1,.card-title{font-feature-settings:'tnum'}
+
+/* Layout */
+.app{display:flex;min-height:100vh}
+.sidebar{width:250px;background:#0A1017;position:fixed;top:0;left:0;bottom:0;z-index:100;display:flex;flex-direction:column}
+.main{margin-left:250px;flex:1;display:flex;flex-direction:column}
+
+/* Sidebar */
+.logo{padding:1.5rem 1.25rem;display:flex;align-items:center;gap:.75rem;border-bottom:1px solid var(--border)}
+.logo-icon{width:38px;height:38px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.2rem}
+.logo-text{font-size:1.1rem;font-weight:700;letter-spacing:-.02em}
+.logo-sub{font-size:.7rem;color:var(--text-muted);margin-top:-2px}
+.nav{padding:.75rem 0;flex:1;overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.nav::-webkit-scrollbar{width:6px}
+.nav::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.nav::-webkit-scrollbar-track{background:transparent}
+.nav-section{padding:.5rem 1.25rem .25rem;font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-muted);font-weight:600}
+.nav-item{display:flex;align-items:center;gap:.75rem;padding:.65rem 1.25rem;cursor:pointer;transition:background .15s;font-size:.875rem;color:var(--text-muted);border-left:3px solid transparent}
+.nav-item:hover{background:rgba(255,255,255,.03);color:var(--text)}
+.nav-item.active{background:rgba(255,107,53,.08);color:var(--accent);border-left-color:var(--accent);font-weight:600}
+.nav-item .n-icon{width:20px;text-align:center;flex-shrink:0}
+.nav-item .n-badge{margin-left:auto;background:var(--accent);color:#fff;font-size:.6rem;padding:2px 6px;border-radius:10px;font-weight:700}
+.sidebar-footer{padding:1rem 1.25rem;border-top:1px solid var(--border);font-size:.75rem;color:var(--text-muted)}
+
+/* Topbar */
+.topbar{background:var(--card);border-bottom:1px solid var(--border);padding:.85rem 1.5rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.topbar-left h1{font-size:1.1rem;font-weight:700;letter-spacing:-.01em}
+.topbar-left p{font-size:.75rem;color:var(--text-muted)}
+.topbar-right{display:flex;align-items:center;gap:.75rem}
+.topbar-btn{background:var(--bg);border:1px solid var(--border);color:var(--text-muted);padding:.45rem .9rem;border-radius:6px;font-size:.8rem;cursor:pointer;transition:all .15s}
+.topbar-btn:hover{background:var(--card-hover);color:var(--text);border-color:var(--text-muted)}
+.user-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#FF9A6B);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;color:#fff}
+
+/* Content */
+.content{padding:1.5rem;flex:1}
+.grid-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;position:relative;overflow:hidden}
+.kpi::after{content:'';position:absolute;top:0;right:0;width:80px;height:80px;background:radial-gradient(circle,var(--kpi-color) 0%,transparent 70%);opacity:.12}
+.kpi-label{font-size:.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:.5rem}
+.kpi-value{font-size:1.75rem;font-weight:800;letter-spacing:-.03em;line-height:1}
+.kpi-change{font-size:.75rem;margin-top:.4rem;font-weight:600}
+.kpi-change.up{color:var(--success)}
+.kpi-change.down{color:var(--danger)}
+.kpi-icon{position:absolute;top:1rem;right:1rem;width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+
+/* Cards */
+.grid-main{display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-bottom:1.5rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.card-header{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:.9rem;font-weight:700}
+.card-sub{font-size:.7rem;color:var(--text-muted);margin-top:2px}
+.card-body{padding:1rem 1.25rem}
+.card-body.no-pad{padding:0}
+.canvas-wrap{position:relative;width:100%;height:280px}
+.canvas-wrap.sm{height:200px}
+
+/* Tables */
+.tbl{width:100%;border-collapse:collapse;font-size:.8rem}
+.tbl th{padding:.75rem 1rem;text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);font-weight:700;border-bottom:1px solid var(--border)}
+.tbl td{padding:.7rem 1rem;border-bottom:1px solid rgba(42,63,82,.4)}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:rgba(255,255,255,.02)}
+
+/* Status badges */
+.badge{display:inline-flex;align-items:center;gap:.3rem;padding:3px 10px;border-radius:20px;font-size:.7rem;font-weight:600}
+.badge-green{background:rgba(16,185,129,.15);color:#34D399}
+.badge-blue{background:rgba(59,130,246,.15);color:#60A5FA}
+.badge-yellow{background:rgba(245,158,11,.15);color:#FBBF24}
+.badge-red{background:rgba(239,68,68,.15);color:#F87171}
+.badge-purple{background:rgba(168,85,247,.15);color:#C084FC}
+.badge-gray{background:rgba(136,153,166,.15);color:var(--text-muted)}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+
+/* Progress bars */
+.progress{height:6px;background:var(--bg);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;transition:width .6s ease}
+
+/* Project card */
+.proj-card{background:var(--bg);border-radius:8px;padding:1rem;border:1px solid var(--border);margin-bottom:.75rem;transition:border-color .15s}
+.proj-card:hover{border-color:var(--text-muted)}
+.proj-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.75rem}
+.proj-name{font-weight:700;font-size:.9rem}
+.proj-client{font-size:.75rem;color:var(--text-muted);margin-top:2px}
+.proj-meta{display:flex;gap:1rem;margin-bottom:.75rem;font-size:.75rem;color:var(--text-muted)}
+.proj-meta span{display:flex;align-items:center;gap:.3rem}
+
+/* Gantt-like bars */
+.gantt-row{display:flex;align-items:center;gap:.75rem;padding:.4rem 0}
+.gantt-label{width:80px;font-size:.75rem;color:var(--text-muted);text-align:right;flex-shrink:0}
+.gantt-track{flex:1;height:24px;background:var(--bg);border-radius:4px;position:relative;overflow:hidden}
+.gantt-bar{position:absolute;height:100%;border-radius:4px;display:flex;align-items:center;padding:0 .5rem;font-size:.65rem;font-weight:600;min-width:30px}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2rem}
+.timeline::before{content:'';position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:var(--border);border-radius:1px}
+.tl-item{position:relative;padding-bottom:1.5rem}
+.tl-item:last-child{padding-bottom:0}
+.tl-item::before{content:'';position:absolute;left:-2rem;top:4px;width:18px;height:18px;border-radius:50%;background:var(--card);border:3px solid var(--bg);z-index:1}
+.tl-item.done::before{border-color:var(--success);background:rgba(16,185,129,.2)}
+.tl-item.current::before{border-color:var(--accent);background:rgba(255,107,53,.2);box-shadow:0 0 8px rgba(255,107,53,.4)}
+.tl-item.future::before{border-color:var(--text-muted)}
+.tl-date{font-size:.7rem;color:var(--text-muted);margin-bottom:2px;font-weight:600}
+.tl-title{font-size:.85rem;font-weight:600}
+.tl-desc{font-size:.75rem;color:var(--text-muted);margin-top:2px}
+
+/* Donut center label */
+.donut-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.donut-center .val{font-size:1.5rem;font-weight:800}
+.donut-center .lbl{font-size:.65rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
+
+/* Views */
+.view{display:none}
+.view.active{display:block;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.page-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;gap:.75rem}
+.page-title{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
+.page-sub{font-size:.78rem;color:var(--text-muted);margin-top:2px}
+
+/* Buttons */
+.btn-primary{background:var(--accent);color:#fff;border:none;padding:.6rem 1.15rem;border-radius:7px;font-weight:700;font-size:.85rem;cursor:pointer;font-family:inherit;transition:filter .15s,transform .1s}
+.btn-primary:hover{filter:brightness(1.12)}
+.btn-primary:active{transform:scale(.98)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text-muted);padding:.55rem 1rem;border-radius:7px;font-size:.82rem;cursor:pointer;font-family:inherit;transition:all .15s}
+.btn-ghost:hover{border-color:var(--text-muted);color:var(--text);background:var(--card-hover)}
+.btn-sm{padding:.35rem .7rem;font-size:.72rem}
+
+/* Filter tabs */
+.filter-tabs{display:flex;gap:.5rem;flex-wrap:wrap}
+.ftab{background:var(--card);border:1px solid var(--border);color:var(--text-muted);padding:.4rem .95rem;border-radius:20px;font-size:.75rem;cursor:pointer;font-family:inherit;font-weight:600;transition:all .15s}
+.ftab:hover{border-color:var(--text-muted);color:var(--text)}
+.ftab.active{background:rgba(255,107,53,.14);border-color:var(--accent);color:var(--accent)}
+
+/* Forms */
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem}
+.form-group label{display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);font-weight:700;margin-bottom:.4rem}
+.form-input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.55rem .75rem;border-radius:7px;font-size:.85rem;font-family:inherit;outline:none;transition:border-color .15s}
+.form-input:focus{border-color:var(--accent)}
+textarea.form-input{resize:vertical}
+select.form-input option{background:var(--card)}
+.editor-grid{display:grid;grid-template-columns:1.1fr 1.4fr;gap:1rem;margin-bottom:1rem}
+
+/* Editable line items */
+.tbl input{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:.45rem .55rem;font-size:.8rem;font-family:inherit;width:100%;outline:none}
+.tbl input:focus{border-color:var(--accent)}
+.tbl .right{text-align:right}
+.line-del{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:.9rem;padding:.3rem .5rem;border-radius:5px;transition:all .15s}
+.line-del:hover{color:var(--danger);background:rgba(239,68,68,.12)}
+
+/* Toast */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--card);border:1px solid var(--border);border-left:3px solid var(--success);padding:.85rem 1.25rem;border-radius:8px;font-size:.85rem;box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;gap:.6rem;opacity:0;transform:translateY(12px);transition:all .3s;max-width:340px}
+.toast.show{opacity:1;transform:none}
+
+/* Empty state */
+.empty-state{text-align:center;padding:5rem 1rem}
+.empty-state .big{font-size:3.2rem;margin-bottom:1rem;filter:grayscale(.3)}
+.empty-state h3{font-size:1.15rem;font-weight:700;margin-bottom:.5rem}
+.empty-state p{color:var(--text-muted);font-size:.85rem;max-width:420px;margin:0 auto;line-height:1.6}
+
+/* Print */
+@media print{
+  .sidebar,.topbar,.filter-tabs,.btn-ghost,.line-del,#devis-list,#factures-list,.toast{display:none!important}
+  body{background:#fff;color:#000}
+  .content{padding:0}
+  .card,.card-header,.kpi{background:#fff!important;border:1px solid #ddd!important;box-shadow:none}
+  .card-header{color:#000}
+  .card-title{color:#000}
+  .tbl th,.tbl td,.form-group label,.page-sub{color:#333!important}
+  .tbl input{border-color:#ccc}
+}
+
+@media(max-width:900px){.editor-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr 1fr}}
+
+/* Responsive */
+@media(max-width:1200px){.grid-kpi{grid-template-columns:repeat(2,1fr)}.grid-main{grid-template-columns:1fr}.sidebar{width:70px}.sidebar .nav-item span:not(.n-icon):not(.n-badge){display:none}.sidebar .nav-section{display:none}.sidebar .logo-text,.sidebar .logo-sub{display:none}.main{margin-left:70px}}
+@media(max-width:768px){.sidebar{width:0}.main{margin-left:0}.grid-kpi{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">🏗️</div>
+      <div><div class="logo-text">ASD Solutions Manager</div><div class="logo-sub">Construction Dashboard</div></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-section">Général</div>
+      <div class="nav-item active" data-view="dashboard"><span class="n-icon">📊</span>Dashboard</div>
+      <div class="nav-item" data-view="chantiers"><span class="n-icon">🏗️</span>Chantiers<span class="n-badge" id="chantiers-count">0</span></div>
+      <div class="nav-item" data-view="devis"><span class="n-icon">📋</span>Devis<span class="n-badge" id="devis-count">12</span></div>
+      <div class="nav-item" data-view="factures"><span class="n-icon">🧾</span>Factures<span class="n-badge" id="factures-count">5</span></div>
+      <div class="nav-section">Finance</div>
+      <div class="nav-item" data-view="finance"><span class="n-icon">💰</span>Encaissements</div>
+      <div class="nav-item" data-view="finance"><span class="n-icon">💸</span>Dépenses</div>
+      <div class="nav-item" data-view="finance"><span class="n-icon">💳</span>Banque</div>
+      <div class="nav-section">Gestion</div>
+      <div class="nav-item" data-view="gestion"><span class="n-icon">👥</span>Équipes</div>
+      <div class="nav-item" data-view="gestion"><span class="n-icon">📦</span>Fournisseurs</div>
+      <div class="nav-item" data-view="planning"><span class="n-icon">📅</span>Planning</div>
+      <div class="nav-item" data-view="parametres"><span class="n-icon">⚙️</span>Paramètres</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div style="font-weight:600;color:var(--text)">ASD Solutions Manager v2.1</div>
+      <div>© 2026 Construction Pro</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1>Tableau de Bord Construction</h1>
+        <p>Dernière mise à jour : 06 décembre 2026, 21:25</p>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn" id="btn-alerts" title="Voir les alertes">🔔 3 alertes</button>
+        <button class="topbar-btn" id="btn-export" title="Exporter le document">📥 Export</button>
+        <button class="topbar-btn" id="btn-new-devis" title="Nouveau devis">＋ Nouveau Devis</button>
+        <button class="topbar-btn" id="btn-new-facture" title="Nouvelle facture">🧾 Nouvelle Facture</button>
+        <div class="user-avatar" title="Léa Durand">LD</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- ============ VIEW: DASHBOARD ============ -->
+      <div class="view active" id="view-dashboard">
+      <!-- KPIs -->
+      <div class="grid-kpi">
+        <div class="kpi" style="--kpi-color:#FF6B35">
+          <div class="kpi-label">Chiffre d'affaires (TTC)</div>
+          <div class="kpi-value" id="kpi-ca">0 €</div>
+          <div class="kpi-change" id="kpi-ca-sub">En attente de saisie</div>
+          <div class="kpi-icon" style="background:rgba(255,107,53,.15);color:var(--accent)">💼</div>
+        </div>
+        <div class="kpi" style="--kpi-color:#10B981">
+          <div class="kpi-label">Encaissements</div>
+          <div class="kpi-value" id="kpi-enca">0 €</div>
+          <div class="kpi-change" id="kpi-enca-sub">0 virement reçu</div>
+          <div class="kpi-icon" style="background:rgba(16,185,129,.15);color:var(--success)">💰</div>
+        </div>
+        <div class="kpi" style="--kpi-color:#EF4444">
+          <div class="kpi-label">Dépenses</div>
+          <div class="kpi-value" id="kpi-dep">0 €</div>
+          <div class="kpi-change" id="kpi-dep-sub">0 opération</div>
+          <div class="kpi-icon" style="background:rgba(239,68,68,.15);color:var(--danger)">💸</div>
+        </div>
+        <div class="kpi" style="--kpi-color:#3B82F6">
+          <div class="kpi-label">Solde trésorerie</div>
+          <div class="kpi-value" id="kpi-solde">0 €</div>
+          <div class="kpi-change" id="kpi-solde-sub">Encaissements − dépenses</div>
+          <div class="kpi-icon" style="background:rgba(59,130,246,.15);color:var(--accent3)">📈</div>
+        </div>
+      </div>
+
+      <!-- Row: Revenue + CA Pie -->
+      <div class="grid-main">
+        <div>
+          <!-- Revenue Chart -->
+          <div class="card" style="margin-bottom:1rem">
+            <div class="card-header">
+              <div><div class="card-title">Chiffre d'affaires mensuel</div><div class="card-sub">CA HT et TTC comparés, 12 derniers mois</div></div>
+              <button class="topbar-btn">2026</button>
+            </div>
+            <div class="card-body"><div class="canvas-wrap"><canvas id="revenueChart"></canvas></div></div>
+          </div>
+
+          <!-- Chantiers Table -->
+          <div class="card" style="margin-bottom:1rem">
+            <div class="card-header">
+              <div><div class="card-title">Chantiers actifs</div><div class="card-sub" id="chantiers-sub">Aucun chantier enregistré</div></div>
+              <button class="topbar-btn" id="ch-aller2">＋ Ajouter</button>
+            </div>
+            <div class="card-body no-pad">
+              <table class="tbl">
+                <thead><tr><th>Projet</th><th>Client</th><th>Phase</th><th>Progression</th><th>Budget</th><th>Bénéfice</th><th>Statut</th></tr></thead>
+                <tbody id="chantiers-tbody">
+                  <tr><td colspan="7" style="text-align:center;padding:2.5rem;color:var(--text-muted)">— Aucun chantier. Ajoutez un projet pour commencer. —</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Gantt Timeline -->
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">Planning chantiers</div><div class="card-sub" id="gantt-sub">Vue d'ensemble - 2026</div></div>
+              <button class="topbar-btn">Trimestre</button>
+            </div>
+            <div class="card-body" id="gantt-wrap">
+              <p style="text-align:center;color:var(--text-muted);padding:2rem;font-size:.85rem">— Aucun planning. Les chantiers enregistrés apparaîtront ici. —</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div>
+          <!-- CA Pie -->
+          <div class="card" style="margin-bottom:1rem">
+            <div class="card-header"><div class="card-title">Répartition du CA</div></div>
+            <div class="card-body" style="position:relative">
+              <div class="canvas-wrap sm" style="display:flex;align-items:center;justify-content:center">
+                <canvas id="caPie"></canvas>
+                <div class="donut-center"><div class="val" style="color:var(--text-muted)">—</div><div class="lbl">À compléter</div></div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1rem">
+                <div style="display:flex;align-items:center;gap:.4rem"><span class="dot" style="background:var(--accent);width:8px;height:8px"></span><span style="font-size:.75rem">Maisons</span><span style="font-size:.75rem;font-weight:700;margin-left:auto">45%</span></div>
+                <div style="display:flex;align-items:center;gap:.4rem"><span class="dot" style="background:var(--accent2);width:8px;height:8px"></span><span style="font-size:.75rem">Commerce</span><span style="font-size:.75rem;font-weight:700;margin-left:auto">25%</span></div>
+                <div style="display:flex;align-items:center;gap:.4rem"><span class="dot" style="background:var(--accent3);width:8px;height:8px"></span><span style="font-size:.75rem">Rénos</span><span style="font-size:.75rem;font-weight:700;margin-left:auto">20%</span></div>
+                <div style="display:flex;align-items:center;gap:.4rem"><span class="dot" style="background:var(--warning);width:8px;height:8px"></span><span style="font-size:.75rem">Tertiaire</span><span style="font-size:.75rem;font-weight:700;margin-left:auto">10%</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Coûts par phase -->
+          <div class="card" style="margin-bottom:1rem">
+            <div class="card-header"><div class="card-title">Suivi coûts par phase</div><div class="card-sub" id="couts-sub">Aucun chantier sélectionné</div></div>
+            <div class="card-body"><div class="canvas-wrap sm"><canvas id="costChart"></canvas></div></div>
+          </div>
+
+          <!-- Timeline -->
+          <div class="card">
+            <div class="card-header"><div class="card-title">Jalons</div><div class="card-sub" id="jalons-sub">Suivi des étapes</div></div>
+            <div class="card-body">
+              <div class="timeline" id="jalons-wrap">
+                <p style="text-align:center;color:var(--text-muted);font-size:.85rem">— Aucun jalon. —</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Finance row -->
+      <div class="grid-main" style="margin-bottom:1.5rem">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Flux de trésorerie</div><div class="card-sub">Encaissements vs dépenses - 12 mois</div></div>
+            <button class="topbar-btn">Annuel</button>
+          </div>
+          <div class="card-body"><div class="canvas-wrap" style="height:220px"><canvas id="cashflow"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Dernières factures</div></div>
+          <div class="card-body no-pad">
+            <table class="tbl">
+              <thead><tr><th>N°</th><th>Client</th><th>Montant</th><th>Statut</th></tr></thead>
+              <tbody id="dash-factures">
+                <tr><td colspan="4" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucune facture —</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Banking -->
+      <div class="card" style="margin-bottom:1.5rem">
+        <div class="card-header">
+          <div><div class="card-title">Opérations bancaires</div><div class="card-sub">Historique des virements et dépenses par chantier</div></div>
+          <button class="topbar-btn" id="fin-voir">Tout afficher</button>
+        </div>
+        <div class="card-body no-pad">
+          <table class="tbl">
+            <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Chantier</th><th>Montant</th><th>Solde</th></tr></thead>
+            <tbody id="dash-finance">
+              <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucune opération. Enregistrez vos virements et dépenses pour les retrouver ici. —</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bottom row: 3 cards -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:1.5rem">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Devis en attente</div></div>
+          <div class="card-body" id="dash-devis">
+            <p style="text-align:center;color:var(--text-muted);padding:2rem;font-size:.85rem">— Aucun devis en attente —</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Alertes</div></div>
+          <div class="card-body">
+            <div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:.85rem">✓ Aucune alerte</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Équipe & charges</div></div>
+          <div class="card-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border)">
+              <span style="font-size:.8rem">Effectif actif</span><span style="font-weight:700">0 personne</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border)">
+              <span style="font-size:.8rem">Coût main-d'œuvre/mois</span><span style="font-weight:700">0 €</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border)">
+              <span style="font-size:.8rem">Fournisseurs actifs</span><span style="font-weight:700">0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0">
+              <span style="font-size:.8rem">Chargement équipe</span>
+              <div class="progress" style="width:80px"><div class="progress-fill" style="width:0%;background:var(--accent)"></div></div><span style="font-size:.75rem;font-weight:600">0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Maquettes visuelles -->
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">Maquettes projets</div><div class="card-sub" id="maquette-sub">Aperçu visuel des chantiers</div></div>
+        </div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem" id="maquette-grid">
+            <div style="background:var(--bg);border-radius:8px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;min-height:120px;color:var(--text-muted);font-size:.85rem;grid-column:1/-1;padding:2rem">— Aucun chantier. Les maquettes de vos projets apparaîtront ici. —</div>
+          </div>
+        </div>
+      </div>
+      </div><!-- /view-dashboard -->
+
+      <!-- ============ VIEW: DEVIS ============ -->
+      <div class="view" id="view-devis">
+        <div id="devis-list">
+          <div class="page-head">
+            <div><div class="page-title">Devis</div><div class="page-sub">Créez, suivez et convertissez vos devis en factures</div></div>
+            <button class="btn-primary" id="devis-new">＋ Nouveau Devis</button>
+          </div>
+          <div class="filter-tabs" id="devis-filters">
+            <button class="ftab active" data-f="tous">Tous</button>
+            <button class="ftab" data-f="en-attente">En attente</button>
+            <button class="ftab" data-f="accepte">Accepté</button>
+            <button class="ftab" data-f="refuse">Refusé</button>
+          </div>
+          <div style="margin-top:1rem">
+            <div class="card">
+              <div class="card-body no-pad">
+                <table class="tbl" id="devis-table">
+                  <thead><tr><th>N°</th><th>Client</th><th>Projet</th><th>Date</th><th>Montant TTC</th><th>Statut</th><th style="width:150px">Actions</th></tr></thead>
+                  <tbody id="devis-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="devis-editor" style="display:none">
+          <div class="page-head">
+            <div><div class="page-title" id="devis-editor-title">Nouveau Devis</div><div class="page-sub">Remplissez les informations puis générez le document</div></div>
+            <div style="display:flex;gap:.5rem">
+              <button class="btn-ghost" id="devis-back">← Retour</button>
+              <button class="btn-ghost" id="devis-print">🖨️ Imprimer</button>
+              <button class="btn-primary" id="devis-save">💾 Enregistrer</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem">
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label>N° de devis</label><input class="form-input" id="dv-num" placeholder="DEV-2026-001"></div>
+                <div class="form-group"><label>Client</label><input class="form-input" id="dv-client" placeholder="Nom du client"></div>
+                <div class="form-group"><label>Projet / Objet</label><input class="form-input" id="dv-projet" placeholder="Ex: Extension cuisine"></div>
+                <div class="form-group"><label>Date du devis</label><input class="form-input" type="date" id="dv-date"></div>
+                <div class="form-group"><label>Valable jusqu'au</label><input class="form-input" type="date" id="dv-valable"></div>
+                <div class="form-group"><label>Chantier</label><select class="form-input" id="dv-chantier"><option value="">— Non lié —</option></select></div>
+              </div>
+              <div class="form-group" style="margin-top:1rem"><label>Notes</label><textarea class="form-input" id="dv-notes" rows="2" placeholder="Conditions, délais, remarques…"></textarea></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Lignes de devis</div>
+              <div style="display:flex;gap:.5rem;align-items:center">
+                <select class="form-input" id="lux-trade-sel" style="padding:.3rem .5rem;font-size:.75rem;width:180px">
+                  <option value="">＋ Tarif Luxembourg...</option>
+                  <option value="Gros Œuvre">Gros Œuvre (150 €/m²)</option>
+                  <option value="Isolation">Isolation (60 €/m²)</option>
+                  <option value="Électricité">Électricité (80 €/m²)</option>
+                  <option value="Plomberie">Plomberie (75 €/m²)</option>
+                  <option value="Finitions">Finitions (50 €/m²)</option>
+                </select>
+                <button class="btn-ghost btn-sm" id="dv-addline">＋ Ajouter une ligne</button>
+              </div>
+            </div>
+            <div class="card-body no-pad">
+              <table class="tbl">
+                <thead><tr><th style="min-width:200px">Désignation</th><th>Quantité</th><th>Unité</th><th class="right">PU HT</th><th class="right">Total HT</th><th></th></tr></thead>
+                <tbody id="dv-lines"></tbody>
+              </table>
+              <div style="display:flex;justify-content:flex-end;padding:1rem;gap:2.5rem;flex-wrap:wrap">
+                <div style="font-size:.9rem;color:var(--text-muted)">Total HT <div id="dv-ht" style="font-size:1.2rem;font-weight:800;color:var(--text)">0 €</div></div>
+                <div style="font-size:.9rem;color:var(--text-muted)">TVA (Taux <input class="form-input" type="number" id="dv-taux" value="17.6" style="width:60px;display:inline-block;padding:.2rem .4rem"> %) <div id="dv-tva" style="font-size:1.2rem;font-weight:800;color:var(--text)">0 €</div></div>
+                <div style="font-size:.9rem"><span style="color:var(--text-muted)">Total TTC</span> <div id="dv-ttc" style="font-size:1.6rem;font-weight:800;color:var(--accent)">0 €</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: FACTURES ============ -->
+      <div class="view" id="view-factures">
+        <div id="factures-list">
+          <div class="page-head">
+            <div><div class="page-title">Factures</div><div class="page-sub">Suivi des factures émises et de leur paiement</div></div>
+            <div style="display:flex;gap:.5rem">
+              <button class="btn-ghost" id="devis-to-facture">Devis → Facture</button>
+              <button class="btn-primary" id="facture-new">＋ Nouvelle Facture</button>
+            </div>
+          </div>
+          <div class="filter-tabs" id="facture-filters" style="margin-top:.25rem">
+            <button class="ftab active" data-f="tous">Toutes</button>
+            <button class="ftab" data-f="payee">Payées</button>
+            <button class="ftab" data-f="en-cours">En cours</button>
+            <button class="ftab" data-f="retard">En retard</button>
+          </div>
+          <div style="margin-top:1rem">
+            <div class="card">
+              <div class="card-body no-pad">
+                <table class="tbl">
+                  <thead><tr><th>N°</th><th>Client</th><th>Chantier</th><th>Échéance</th><th>Montant TTC</th><th>Statut</th><th style="width:150px">Actions</th></tr></thead>
+                  <tbody id="facture-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="facture-editor" style="display:none">
+          <div class="page-head">
+            <div><div class="page-title" id="facture-editor-title">Nouvelle Facture</div><div class="page-sub">Facture éditable et imprimable</div></div>
+            <div style="display:flex;gap:.5rem">
+              <button class="btn-ghost" id="facture-back">← Retour</button>
+              <button class="btn-ghost" id="facture-print">🖨️ Imprimer</button>
+              <button class="btn-primary" id="facture-save">💾 Enregistrer</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem">
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label>N° de facture</label><input class="form-input" id="fc-num" placeholder="F-2026-046"></div>
+                <div class="form-group"><label>Client</label><input class="form-input" id="fc-client" placeholder="Nom du client"></div>
+                <div class="form-group"><label>Chantier</label><select class="form-input" id="fc-chantier"><option value="">— Non lié —</option></select></div>
+                <div class="form-group"><label>Date d'émission</label><input class="form-input" type="date" id="fc-date"></div>
+                <div class="form-group"><label>Échéance</label><input class="form-input" type="date" id="fc-ech"></div>
+                <div class="form-group"><label>Mode de paiement</label><select class="form-input" id="fc-mode"><option>Virement</option><option>Chèque</option><option>Carte</option><option>Comptant</option></select></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Lignes de facture</div><button class="btn-ghost btn-sm" id="fc-addline">＋ Ajouter une ligne</button></div>
+            <div class="card-body no-pad">
+              <table class="tbl">
+                <thead><tr><th style="min-width:200px">Désignation</th><th>Quantité</th><th>Unité</th><th class="right">PU HT</th><th class="right">Total HT</th><th></th></tr></thead>
+                <tbody id="fc-lines"></tbody>
+              </table>
+              <div style="display:flex;justify-content:flex-end;padding:1rem;gap:2.5rem;flex-wrap:wrap">
+                <div style="font-size:.9rem;color:var(--text-muted)">Total HT <div id="fc-ht" style="font-size:1.2rem;font-weight:800;color:var(--text)">0 €</div></div>
+                <div style="font-size:.9rem;color:var(--text-muted)">TVA 17.6% <div id="fc-tva" style="font-size:1.2rem;font-weight:800;color:var(--text)">0 €</div></div>
+                <div style="font-size:.9rem"><span style="color:var(--text-muted)">Total TTC</span> <div id="fc-ttc" style="font-size:1.6rem;font-weight:800;color:var(--accent)">0 €</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: FINANCE ============ -->
+      <div class="view" id="view-finance">
+        <div id="finance-list">
+          <div class="page-head">
+            <div><div class="page-title">Finance & Trésorerie</div><div class="page-sub">Suivi des virements et dépenses</div></div>
+            <button class="btn-primary" id="fin-new">＋ Nouvel enregistrement</button>
+          </div>
+          <div class="filter-tabs" id="fin-filters" style="margin-bottom:1rem">
+            <button class="ftab active" data-f="tous">Toutes</button>
+            <button class="ftab" data-f="encaissement">Encaissements</button>
+            <button class="ftab" data-f="depense">Dépenses</button>
+          </div>
+          <div class="card">
+            <div class="card-body no-pad">
+              <table class="tbl">
+                <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Chantier</th><th>Montant</th><th style="width:100px">Actions</th></tr></thead>
+                <tbody id="fin-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="finance-editor" style="display:none">
+          <div class="page-head">
+            <div><div class="page-title" id="fin-editor-title">Nouvelle Opération</div></div>
+            <div style="display:flex;gap:.5rem">
+              <button class="btn-ghost" id="fin-back">← Retour</button>
+              <button class="btn-primary" id="fin-save">💾 Enregistrer</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group"><label>Date</label><input class="form-input" type="date" id="fin-date"></div>
+                <div class="form-group"><label>Type</label><select class="form-input" id="fin-type"><option value="encaissement">Encaissement</option><option value="depense">Dépense</option></select></div>
+                <div class="form-group"><label>Montant (€)</label><input class="form-input" type="number" id="fin-montant" placeholder="0"></div>
+                <div class="form-group" style="grid-column:1/-1"><label>Description</label><input class="form-input" id="fin-desc" placeholder="Ex: Paiement facture..."></div>
+                <div class="form-group" style="grid-column:1/-1"><label>Chantier associé</label><select class="form-input" id="fin-chantier"><option value="">— Non lié —</option></select></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: CHANTIERS ============ -->
+      <div class="view" id="view-chantiers">
+        <div class="page-head">
+          <div><div class="page-title">Chantiers</div><div class="page-sub" id="ch-view-sub">Suivi détaillé des projets</div></div>
+          <button class="btn-primary" id="ch-aller">＋ Nouveau chantier</button>
+        </div>
+
+        <!-- Formulaire d'ajout (masqué par défaut) -->
+        <div class="card" id="ch-form" style="margin-bottom:1rem;display:none">
+          <div class="card-header"><div class="card-title">Nouveau chantier</div><button class="btn-ghost btn-sm" id="ch-form-close">✕ Fermer</button></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group"><label>Nom du chantier</label><input class="form-input" id="ch-name" placeholder="Ex: Maison Dupont"></div>
+              <div class="form-group"><label>Client</label><input class="form-input" id="ch-client" placeholder="Nom du client"></div>
+              <div class="form-group"><label>Type</label><select class="form-input" id="ch-type"><option>Maison</option><option>Villa</option><option>Commerce</option><option>Bureau</option><option>Logement</option><option>Tertiaire</option></select></div>
+              <div class="form-group"><label>Détails / surface</label><input class="form-input" id="ch-detail" placeholder="Ex: 180m² - T4"></div>
+              <div class="form-group"><label>Budget (€)</label><input class="form-input" type="number" id="ch-budget" placeholder="0"></div>
+              <div class="form-group"><label>Bénéfice (€)</label><input class="form-input" type="number" id="ch-benefice" placeholder="0"></div>
+              <div class="form-group"><label>Phase</label><input class="form-input" id="ch-phase" placeholder="Ex: Gros œuvre"></div>
+              <div class="form-group"><label>Avancement (%)</label><input class="form-input" type="number" id="ch-progress" min="0" max="100" placeholder="0"></div>
+              <div class="form-group"><label>Statut</label><select class="form-input" id="ch-status"><option value="en-cours">En cours</option><option value="en-attente">En attente</option><option value="termine">Terminé</option></select></div>
+            </div>
+            <div style="margin-top:1rem"><button class="btn-primary" id="ch-form-save">💾 Enregistrer le chantier</button></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body no-pad">
+            <table class="tbl">
+              <thead><tr><th>Chantier</th><th>Client</th><th>Phase</th><th>Avancement</th><th>Budget</th><th>Bénéfice</th><th>Statut</th><th></th></tr></thead>
+              <tbody id="ch-view-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: GESTION ============ -->
+      <div class="view" id="view-gestion">
+        <div class="page-head">
+          <div><div class="page-title">Équipes & Fournisseurs</div><div class="page-sub">Gestion des ressources de l'entreprise</div></div>
+        </div>
+
+        <!-- Formulaire Équipe (masqué) -->
+        <div class="card" id="eq-form" style="margin-bottom:1rem;display:none">
+          <div class="card-header"><div class="card-title">Nouvelle équipe / ressource</div><button class="btn-ghost btn-sm" id="eq-form-close">✕ Fermer</button></div>
+          <div class="card-body">
+            <div class="form-grid" style="grid-template-columns:1fr 1fr">
+              <div class="form-group"><label>Nom / Intitulé</label><input class="form-input" id="eq-name" placeholder="Ex: Équipe Gros Œuvre"></div>
+              <div class="form-group"><label>Rôle / Spécialité</label><input class="form-input" id="eq-role" placeholder="Ex: Maçonnerie"></div>
+              <div class="form-group"><label>Chantier affecté</label><select class="form-input" id="eq-chantier"><option value="">— Aucun —</option></select></div>
+              <div class="form-group"><label>Statut</label><select class="form-input" id="eq-status"><option value="actif">Actif</option><option value="conge">Congé</option><option value="libre">Libre</option></select></div>
+            </div>
+            <div style="margin-top:1rem"><button class="btn-primary" id="eq-form-save">💾 Enregistrer</button></div>
+          </div>
+        </div>
+
+        <!-- Formulaire Fournisseur (masqué) -->
+        <div class="card" id="fou-form" style="margin-bottom:1rem;display:none">
+          <div class="card-header"><div class="card-title">Nouveau fournisseur</div><button class="btn-ghost btn-sm" id="fou-form-close">✕ Fermer</button></div>
+          <div class="card-body">
+            <div class="form-grid" style="grid-template-columns:1fr 1fr">
+              <div class="form-group"><label>Raison sociale</label><input class="form-input" id="fou-name" placeholder="Ex: Matériaux SARL"></div>
+              <div class="form-group"><label>Catégorie</label><input class="form-input" id="fou-cat" placeholder="Ex: Matériaux"></div>
+              <div class="form-group"><label>CA annuel (€)</label><input class="form-input" type="number" id="fou-ca" placeholder="0"></div>
+              <div class="form-group"><label>Délai moyen (jours)</label><input class="form-input" type="number" id="fou-delai" placeholder="0"></div>
+            </div>
+            <div style="margin-top:1rem"><button class="btn-primary" id="fou-form-save">💾 Enregistrer</button></div>
+          </div>
+        </div>
+
+        <div class="editor-grid" style="grid-template-columns:1fr 1fr">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Équipe</div><button class="btn-ghost btn-sm" id="eq-add">＋ Ajouter</button></div>
+            <div class="card-body no-pad">
+              <table class="tbl"><thead><tr><th>Membre</th><th>Rôle</th><th>Chantier</th><th>Statut</th><th></th></tr></thead>
+              <tbody id="eq-tbody"><tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucune équipe enregistrée. —</td></tr></tbody></table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Fournisseurs</div><button class="btn-ghost btn-sm" id="fou-add">＋ Ajouter</button></div>
+            <div class="card-body no-pad">
+              <table class="tbl"><thead><tr><th>Fournisseur</th><th>Catégorie</th><th>CA annuel</th><th>Délai</th><th></th></tr></thead>
+              <tbody id="fou-tbody"><tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucun fournisseur. —</td></tr></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: PLANNING ============ -->
+      <div class="view" id="view-planning">
+        <div class="page-head">
+          <div><div class="page-title">Planning</div><div class="page-sub" id="planning-sub">Calendrier des chantiers et des équipes</div></div>
+          <button class="btn-primary" id="planning-add">＋ Ajouter un événement</button>
+        </div>
+
+        <!-- Formulaire d'ajout de planning (masqué par défaut) -->
+        <div class="card" id="plan-form" style="margin-bottom:1rem;display:none">
+          <div class="card-header"><div class="card-title">Planifier une intervention / jalon</div><button class="btn-ghost btn-sm" id="plan-form-close">✕ Fermer</button></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-group"><label>Titre de l'événement</label><input class="form-input" id="pl-title" placeholder="Ex: Coulage dalle béton"></div>
+              <div class="form-group"><label>Date</label><input class="form-input" type="date" id="pl-date"></div>
+              <div class="form-group"><label>Chantier concerné</label><select class="form-input" id="pl-chantier"><option value="">— Aucun —</option></select></div>
+              <div class="form-group"><label>Équipe / Responsable</label><input class="form-input" id="pl-equipe" placeholder="Ex: Équipe Gros Œuvre (Marco)"></div>
+              <div class="form-group" style="grid-column:1/-1"><label>Description / Remarques</label><textarea class="form-input" id="pl-desc" rows="2" placeholder="Détails de l'intervention..."></textarea></div>
+            </div>
+            <div style="margin-top:1rem"><button class="btn-primary" id="pl-form-save">💾 Enregistrer l'événement</button></div>
+          </div>
+        </div>
+
+        <div class="editor-grid" style="grid-template-columns:1fr">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Liste des planifications chantiers & équipes</div></div>
+            <div class="card-body no-pad">
+              <table class="tbl">
+                <thead><tr><th>Date</th><th>Événement</th><th>Chantier</th><th>Équipe / Responsable</th><th>Description</th><th style="width:80px">Action</th></tr></thead>
+                <tbody id="planning-tbody">
+                  <tr><td colspan="6" style="text-align:center;padding:2.5rem;color:var(--text-muted)">— Aucun événement planifié. Cliquez sur « + Ajouter un événement ». —</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ VIEW: PARAMETRES ============ -->
+      <div class="view" id="view-parametres">
+        <div class="page-head">
+          <div><div class="page-title">Paramètres</div><div class="page-sub">Configuration de la société et du taux de TVA</div></div>
+        </div>
+        <div class="editor-grid" style="grid-template-columns:1fr 1fr">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Informations société</div></div>
+            <div class="card-body">
+              <div class="form-grid" style="grid-template-columns:1fr 1fr">
+                <div class="form-group" style="grid-column:1/-1"><label>Raison sociale</label><input class="form-input" id="p-company" placeholder="Nom de la société"></div>
+                <div class="form-group"><label>ICE</label><input class="form-input" id="p-ice" placeholder="Ex: 0000000000000"></div>
+                <div class="form-group"><label>IVA</label><input class="form-input" id="p-iva" placeholder="Ex: 10000000"></div>
+                <div class="form-group"><label>Adresse</label><input class="form-input" id="p-adresse" placeholder="Rue, ville"></div>
+                <div class="form-group"><label>Téléphone</label><input class="form-input" id="p-tel" placeholder="Ex: 26 XX XX XX"></div>
+                <div class="form-group" style="grid-column:1/-1"><label>E-mail</label><input class="form-input" id="p-email" placeholder="contact@societe.lu"></div>
+                <div class="form-group"><label>IBAN</label><input class="form-input" id="p-iban" placeholder="LU00 0000 0000 0000 0000"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Paramètres facturation</div></div>
+            <div class="card-body">
+              <div class="form-group"><label>Taux de TVA (%)</label><input class="form-input" type="number" id="p-tva" value="17.6"></div>
+              <div class="form-group"><label>Délai de paiement (jours)</label><input class="form-input" type="number" id="p-delai" value="30"></div>
+              <div class="form-group"><label>Validité des devis (jours)</label><input class="form-input" type="number" id="p-validite" value="30"></div>
+              <div class="form-group"><label>Conditions (pied de page facture)</label><textarea class="form-input" id="p-cond" rows="3">Paiement à 30 jours. Retard : 1%/mois d'intérêts.</textarea></div>
+              <button class="btn-primary" id="p-save">💾 Enregistrer les paramètres</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- Toast -->
+<div class="toast" id="toast"><span>✅</span><span id="toast-msg">Enregistré</span></div>
+
+<script>
+// ============ PRIX LUXEMBOURG (Défaut) ============
+const LUX_PRICES = {
+  'Gros Œuvre': { pu: 150, u: 'm²' },
+  'Isolation': { pu: 60, u: 'm²' },
+  'Électricité': { pu: 80, u: 'm²' },
+  'Plomberie': { pu: 75, u: 'm²' },
+  'Finitions': { pu: 50, u: 'm²' }
+};
+
+// ============ PERSISTENCE (LocalStorage) ============
+const STORAGE_KEY = 'btp_manager_data';
+function saveData() {
+  const data = {
+    devis, factures, finance, chantiers, planningData, equipes, fournisseurs,
+    settings: getSettingsFromUI()
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+function loadData() {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored) {
+    const data = JSON.parse(stored);
+    devis = data.devis || [];
+    factures = data.factures || [];
+    finance = data.finance || [];
+    chantiers = data.chantiers || [];
+    planningData = data.planningData || data.planning || [];
+    equipes = data.equipes || [];
+    fournisseurs = data.fournisseurs || [];
+    if (data.settings) applySettingsToUI(data.settings);
+  }
+}
+function getSettingsFromUI() {
+  return {
+    company: document.getElementById('p-company').value,
+    ice: document.getElementById('p-ice').value,
+    iva: document.getElementById('p-iva').value,
+    adresse: document.getElementById('p-adresse').value,
+    tel: document.getElementById('p-tel').value,
+    email: document.getElementById('p-email').value,
+    iban: document.getElementById('p-iban').value,
+    tva: document.getElementById('p-tva').value,
+    delai: document.getElementById('p-delai').value,
+    validite: document.getElementById('p-validite').value,
+    cond: document.getElementById('p-cond').value
+  };
+}
+function applySettingsToUI(s) {
+  if (!s) return;
+  const ids = ['company','ice','iva','adresse','tel','email','iban','tva','delai','validite','cond'];
+  ids.forEach(id => { const e = document.getElementById('p-'+id); if(e) e.value = s[id] || ''; });
+  if (s.tva) document.getElementById('dv-taux').value = s.tva;
+}
+
+// ============ DATA (Initialisation) ============
+let devis=[];
+let factures=[];
+let finance=[];
+let chantiers=[];
+let planningData=[];
+let equipes=[];
+let fournisseurs=[];
+
+const fmt=n=>Math.round(n).toLocaleString('fr-FR')+' €';
+const esc=s=>(s||'').replace(/[<>"]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ============ NAVIGATION ============
+const viewTitles={dashboard:'Tableau de Bord Construction',devis:'Devis',factures:'Factures',finance:'Finance & Trésorerie',chantiers:'Chantiers',gestion:'Équipes & Fournisseurs',planning:'Planning',parametres:'Paramètres'};
+function switchView(v){
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  const t=document.getElementById('view-'+v); if(t)t.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.view===v));
+  const h=document.querySelector('.topbar-left h1'); if(h)h.textContent=viewTitles[v]||'ASD Solutions Manager';
+}
+document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',()=>switchView(n.dataset.view)));
+
+// ============ DEVIS ============
+function dvTotals(){
+  let ht=0; document.querySelectorAll('#dv-lines tr').forEach(r=>{ht+=(+r.dataset.h||0);});
+  const taux=+document.getElementById('dv-taux').value/100;
+  const tva=ht*taux;
+  document.getElementById('dv-ht').textContent=fmt(ht);
+  document.getElementById('dv-tva').textContent=fmt(tva);
+  document.getElementById('dv-ttc').textContent=fmt(ht+tva);
+}
+function dvLineRow(d,q,u,pu){
+  const tr=document.createElement('tr');
+  tr.dataset.h=(+pu||0)*(+q||0);
+  tr.innerHTML=`<td><input value="${esc(d)}" data-k="d"></td><td><input value="${q}" data-k="q" style="width:60px"></td><td><input value="${esc(u)}" data-k="u" style="width:60px"></td><td class="right"><input value="${pu}" data-k="pu" style="width:90px" data-m="1"></td><td class="right"><strong data-out>${fmt(tr.dataset.h)}</strong></td><td><button class="line-del" title="Supprimer">✕</button></td>`;
+  return tr;
+}
+function dvAddLine(d='',q=1,u='u',pu=0){document.getElementById('dv-lines').appendChild(dvLineRow(d,q,u,pu));dvTotals();}
+document.getElementById('dv-addline').addEventListener('click',()=>dvAddLine());
+document.getElementById('dv-taux').addEventListener('input',dvTotals);
+// Tarif Luxembourg par corps d'état
+document.getElementById('lux-trade-sel').addEventListener('change',function(){
+  const trade=this.value; if(!trade)return;
+  const p=LUX_PRICES[trade];
+  dvAddLine(trade+' (tarif Lux.)',100,p.u,p.pu);
+  this.value='';
+  toast('Tarif « '+trade+' » inséré ('+p.pu+' €/m²)');
+});
+document.getElementById('dv-lines').addEventListener('input',e=>{
+  const tr=e.target.closest('tr'); if(!tr)return;
+  const q=+tr.querySelector('[data-k=q]').value||0,pu=+tr.querySelector('[data-k=pu]').value||0;
+  tr.dataset.h=q*pu; tr.querySelector('[data-out]').textContent=fmt(tr.dataset.h); dvTotals();
+});
+document.getElementById('dv-lines').addEventListener('click',e=>{if(e.target.classList.contains('line-del')){e.target.closest('tr').remove();dvTotals();}});
+function dvStatusBadge(s){return{ 'en-attente':'<span class="badge badge-yellow">En attente</span>','accepte':'<span class="badge badge-green">Accepté</span>','refuse':'<span class="badge badge-red">Refusé</span>','facture':'<span class="badge badge-blue">Facturé</span>'}[s]||'<span class="badge badge-gray">—</span>';}
+function renderDevis(filter='tous'){
+  const tb=document.getElementById('devis-tbody');tb.innerHTML='';
+  devis.filter(d=>filter==='tous'||d.status===filter||d.status==='facture'&&filter==='tous').forEach((d,i)=>{
+    const idx=devis.indexOf(d);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><strong>${d.num}</strong></td><td>${esc(d.client)}</td><td>${esc(d.projet)}</td><td>${d.date.split('-').reverse().join('/')}</td><td><strong>${fmt(d.lines.reduce((s,l)=>s+l.q*l.pu,0)*1.176)}</strong></td><td>${dvStatusBadge(d.status)}</td><td style="white-space:nowrap"><button class="btn-ghost btn-sm" data-edit="${idx}">✎ Éditer</button> <button class="btn-ghost btn-sm" data-conv="${idx}">→</button></td>`;
+    tb.appendChild(tr);
+  });
+  document.getElementById('devis-count').textContent=devis.filter(d=>d.status!=='facture').length;
+}
+document.getElementById('devis-filters').addEventListener('click',e=>{const b=e.target.closest('.ftab');if(!b)return;document.querySelectorAll('#devis-filters .ftab').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderDevis(b.dataset.f);});
+document.getElementById('devis-table').addEventListener('click',e=>{
+  if(e.target.dataset.edit!==undefined)dvEdit(+e.target.dataset.edit);
+  if(e.target.dataset.conv!==undefined)convDevis(+e.target.dataset.conv);
+});
+function dvShowEditor(){document.getElementById('devis-list').style.display='none';document.getElementById('devis-editor').style.display='block';}
+function dvHideEditor(){document.getElementById('devis-list').style.display='block';document.getElementById('devis-editor').style.display='none';}
+function dvEdit(i){
+  dvShowEditor();const d=devis[i];
+  document.getElementById('devis-editor-title').textContent='Modifier '+d.num;
+  document.getElementById('dv-num').value=d.num;document.getElementById('dv-client').value=d.client;document.getElementById('dv-projet').value=d.projet;document.getElementById('dv-date').value=d.date;document.getElementById('dv-valable').value=d.valable;document.getElementById('dv-chantier').value=d.chantier||'';document.getElementById('dv-notes').value=d.notes||'';
+  document.getElementById('dv-lines').innerHTML='';(d.lines||[]).forEach(l=>dvAddLine(l.d,l.q,l.u,l.pu));dvTotals();
+  document.getElementById('dv-num').dataset.edit=i;
+}
+function dvNew(){
+  dvShowEditor();document.getElementById('devis-editor-title').textContent='Nouveau Devis';
+  ['dv-num','dv-client','dv-projet','dv-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('dv-chantier').value='';document.getElementById('dv-num').dataset.edit='';
+  const today=new Date().toISOString().slice(0,10);document.getElementById('dv-date').value=today;
+  document.getElementById('dv-lines').innerHTML='';dvAddLine('Nouveau poste',1,'u',0);
+}
+document.getElementById('devis-new').addEventListener('click',dvNew);
+document.getElementById('devis-back').addEventListener('click',()=>{renderDevis();dvHideEditor();});
+document.getElementById('devis-save').addEventListener('click',()=>{
+  const i=document.getElementById('dv-num').dataset.edit;
+  const rec={num:document.getElementById('dv-num').value||'DEV-'+Date.now(),client:document.getElementById('dv-client').value||'Client',projet:document.getElementById('dv-projet').value,date:document.getElementById('dv-date').value,valable:document.getElementById('dv-valable').value,chantier:document.getElementById('dv-chantier').value,notes:document.getElementById('dv-notes').value,
+    lines:[...document.querySelectorAll('#dv-lines tr')].map(r=>({d:r.querySelector('[data-k=d]').value,q:+r.querySelector('[data-k=q]').value||1,u:r.querySelector('[data-k=u]').value,pu:+r.querySelector('[data-k=pu]').value||0}))};
+  if(i===''){rec.status='en-attente';devis.push(rec);}else{Object.assign(devis[i],rec);rec.status=devis[i].status;}
+  renderDevis();refreshAll();dvHideEditor();toast('Devis enregistré');
+});
+function convDevis(i){
+  const d=devis[i];d.status='facture';
+  const num='F-2026-0'+(45+factures.length);
+  factures.unshift({num,client:d.client,chantier:d.chantier,ech:d.valable||d.date,mode:'Virement',status:'en-cours',lines:d.lines.map(l=>({d:l.d,q:l.q,u:l.u,pu:l.pu}))});
+  renderDevis();renderFactures();refreshAll();toast('Devis '+d.num+' converti en facture '+num);switchView('factures');factureNew();
+}
+
+// ============ FACTURES ============
+function fcTotals(){let ht=0;document.querySelectorAll('#fc-lines tr').forEach(r=>{ht+=(+r.dataset.h||0);});const tva=ht*0.176;document.getElementById('fc-ht').textContent=fmt(ht);document.getElementById('fc-tva').textContent=fmt(tva);document.getElementById('fc-ttc').textContent=fmt(ht+tva);}
+function fcLineRow(d,q,u,pu){const tr=document.createElement('tr');tr.dataset.h=(+pu||0)*(+q||0);tr.innerHTML=`<td><input value="${esc(d)}" data-k="d"></td><td><input value="${q}" data-k="q" style="width:60px"></td><td><input value="${esc(u)}" data-k="u" style="width:60px"></td><td class="right"><input value="${pu}" data-k="pu" style="width:90px"></td><td class="right"><strong data-out>${fmt(tr.dataset.h)}</strong></td><td><button class="line-del">✕</button></td>`;return tr;}
+function fcAddLine(d='',q=1,u='u',pu=0){document.getElementById('fc-lines').appendChild(fcLineRow(d,q,u,pu));fcTotals();}
+document.getElementById('fc-addline').addEventListener('click',()=>fcAddLine());
+document.getElementById('fc-lines').addEventListener('input',e=>{const tr=e.target.closest('tr');if(!tr)return;tr.dataset.h=(+tr.querySelector('[data-k=q]').value||0)*(+tr.querySelector('[data-k=pu]').value||0);tr.querySelector('[data-out]').textContent=fmt(tr.dataset.h);fcTotals();});
+document.getElementById('fc-lines').addEventListener('click',e=>{if(e.target.classList.contains('line-del')){e.target.closest('tr').remove();fcTotals();}});
+function fcStatusBadge(s){return{payee:'<span class="badge badge-green">Payée</span>','en-cours':'<span class="badge badge-blue">En cours</span>',retard:'<span class="badge badge-red">En retard</span>'}[s]||'<span class="badge badge-gray">—</span>';}
+function renderFactures(filter='tous'){const tb=document.getElementById('facture-tbody');tb.innerHTML='';factures.filter(f=>filter==='tous'||f.status===filter).forEach((f)=>{const i=factures.indexOf(f);const tr=document.createElement('tr');tr.innerHTML=`<td><strong>${f.num}</strong></td><td>${esc(f.client)}</td><td>${esc(f.chantier)||'—'}</td><td>${f.ech.split('-').reverse().join('/')}</td><td><strong>${fmt(f.lines.reduce((s,l)=>s+l.q*l.pu,0)*1.176)}</strong></td><td>${fcStatusBadge(f.status)}</td><td style="white-space:nowrap"><button class="btn-ghost btn-sm" data-ede="${i}">✎</button> <button class="btn-ghost btn-sm" data-pay="${i}">💰</button></td>`;tb.appendChild(tr);});document.getElementById('factures-count').textContent=factures.length;}
+document.getElementById('facture-filters').addEventListener('click',e=>{const b=e.target.closest('.ftab');if(!b)return;document.querySelectorAll('#facture-filters .ftab').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderFactures(b.dataset.f);});
+document.getElementById('facture-tbody').addEventListener('click',e=>{if(e.target.dataset.ede!==undefined)fcEdit(+e.target.dataset.ede);if(e.target.dataset.pay!==undefined){const f=factures[+e.target.dataset.pay];f.status='payee';renderFactures();refreshAll();toast('Facture '+f.num+' marquée payée');}});
+function fcShowEditor(){document.getElementById('factures-list').style.display='none';document.getElementById('facture-editor').style.display='block';}
+function fcHideEditor(){document.getElementById('factures-list').style.display='block';document.getElementById('facture-editor').style.display='none';}
+function fcEdit(i){fcShowEditor();const f=factures[i];document.getElementById('facture-editor-title').textContent='Modifier '+f.num;document.getElementById('fc-num').value=f.num;document.getElementById('fc-client').value=f.client;document.getElementById('fc-chantier').value=f.chantier||'';document.getElementById('fc-date').value=new Date().toISOString().slice(0,10);document.getElementById('fc-ech').value=f.ech;document.getElementById('fc-mode').value=f.mode||'Virement';document.getElementById('fc-lines').innerHTML='';(f.lines||[]).forEach(l=>fcAddLine(l.d,l.q,l.u,l.pu));fcTotals();document.getElementById('fc-num').dataset.edit=i;}
+function factureNew(){fcShowEditor();document.getElementById('facture-editor-title').textContent='Nouvelle Facture';['fc-num','fc-client'].forEach(id=>document.getElementById(id).value='');document.getElementById('fc-chantier').value='';document.getElementById('fc-mode').value='Virement';document.getElementById('fc-num').dataset.edit='';const t=new Date().toISOString().slice(0,10);document.getElementById('fc-date').value=t;const e=new Date(Date.now()+30*864e5).toISOString().slice(0,10);document.getElementById('fc-ech').value=e;document.getElementById('fc-lines').innerHTML='';fcAddLine('Prestation',1,'forfait',0);}
+document.getElementById('facture-new').addEventListener('click',factureNew);
+document.getElementById('devis-to-facture').addEventListener('click',()=>{const i=devis.findIndex(d=>d.status!=='facture');if(i>=0)convDevis(i);else{toast('Aucun devis convertible');}});
+document.getElementById('facture-back').addEventListener('click',()=>{renderFactures();fcHideEditor();});
+document.getElementById('facture-save').addEventListener('click',()=>{const i=document.getElementById('fc-num').dataset.edit;const rec={num:document.getElementById('fc-num').value||'F-'+Date.now(),client:document.getElementById('fc-client').value||'Client',chantier:document.getElementById('fc-chantier').value,ech:document.getElementById('fc-ech').value,mode:document.getElementById('fc-mode').value,lines:[...document.querySelectorAll('#fc-lines tr')].map(r=>({d:r.querySelector('[data-k=d]').value,q:+r.querySelector('[data-k=q]').value||1,u:r.querySelector('[data-k=u]').value,pu:+r.querySelector('[data-k=pu]').value||0}))};if(i===''){rec.status='en-cours';factures.unshift(rec);}else{Object.assign(factures[i],rec);rec.status=factures[i].status;}renderFactures();refreshAll();fcHideEditor();toast('Facture enregistrée');});
+
+// ============ FINANCE ============
+function renderFinance(filter='tous'){
+  const tb=document.getElementById('fin-tbody'); tb.innerHTML='';
+  finance.filter(f=>filter==='tous'||f.type===filter).forEach((f,i)=>{
+    const inc=f.montant>0;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${f.date.includes('-')?f.date.split('-').reverse().join('/'):f.date}</td><td><span class="badge ${inc?'badge-green':'badge-red'}">${inc?'Encaissement':'Dépense'}</span></td><td>${esc(f.desc)}</td><td>${esc(f.chantier)||'—'}</td><td style="color:${inc?'var(--success)':'var(--danger)'}">${inc?'+':''}${fmt(f.montant)}</td><td style="white-space:nowrap"><button class="btn-ghost btn-sm" data-fi-edit="${i}">✎</button> <button class="line-del" data-fi-del="${i}">✕</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+document.getElementById('fin-filters').addEventListener('click',e=>{const b=e.target.closest('.ftab');if(!b)return;document.querySelectorAll('#fin-filters .ftab').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderFinance(b.dataset.f);});
+document.getElementById('fin-tbody').addEventListener('click',e=>{
+  if(e.target.dataset.fiDel!==undefined){finance.splice(+e.target.dataset.fiDel,1);saveData();refreshAll();toast('Opération supprimée');}
+  if(e.target.dataset.fiEdit!==undefined){finEdit(+e.target.dataset.fiEdit);}
+});
+function finShowEditor(){document.getElementById('finance-list').style.display='none';document.getElementById('finance-editor').style.display='block';}
+function finHideEditor(){document.getElementById('finance-list').style.display='block';document.getElementById('finance-editor').style.display='none';}
+function finEdit(i){
+  finShowEditor(); const f=finance[i];
+  document.getElementById('fin-editor-title').textContent='Modifier l\'opération';
+  document.getElementById('fin-date').value=f.date.includes('/')?f.date.split('/').reverse().join('-'):(f.date||new Date().toISOString().slice(0,10));
+  document.getElementById('fin-type').value=f.montant>0?'encaissement':'depense';
+  document.getElementById('fin-montant').value=Math.abs(f.montant);
+  document.getElementById('fin-desc').value=f.desc;
+  document.getElementById('fin-chantier').value=f.chantier||'';
+  document.getElementById('fin-montant').dataset.edit=i;
+}
+function finNew(){
+  finShowEditor(); document.getElementById('fin-editor-title').textContent='Nouvel enregistrement';
+  document.getElementById('fin-date').value=new Date().toISOString().slice(0,10);
+  document.getElementById('fin-type').value='encaissement';
+  document.getElementById('fin-montant').value=''; document.getElementById('fin-desc').value='';
+  document.getElementById('fin-chantier').value=''; document.getElementById('fin-montant').dataset.edit='';
+}
+document.getElementById('fin-new').addEventListener('click',finNew);
+document.getElementById('fin-back').addEventListener('click',()=>{renderFinance();finHideEditor();});
+document.getElementById('fin-save').addEventListener('click',()=>{
+  const i=document.getElementById('fin-montant').dataset.edit;
+  const dateVal=document.getElementById('fin-date').value;
+  const dateFormatted=dateVal?dateVal.split('-').reverse().join('/'):new Date().toLocaleDateString('fr-FR');
+  const type=document.getElementById('fin-type').value;
+  const rawM=+document.getElementById('fin-montant').value||0;
+  const montant=type==='depense'?-Math.abs(rawM):Math.abs(rawM);
+  const desc=document.getElementById('fin-desc').value||'Opération diverse';
+  const chantier=document.getElementById('fin-chantier').value;
+
+  const rec={date:dateFormatted,type,desc,chantier,montant};
+  if(i===''){finance.unshift(rec);}else{finance[i]=rec;}
+  saveData();refreshAll();finHideEditor();toast('Opération enregistrée');
+});
+
+
+// ============ TOPBAR BUTTONS ============
+document.getElementById('btn-new-devis').addEventListener('click',()=>{switchView('devis');dvNew();});
+document.getElementById('btn-new-facture').addEventListener('click',()=>{switchView('factures');factureNew();});
+document.getElementById('btn-export').addEventListener('click',()=>toast('Export PDF du document en cours de génération'));
+document.getElementById('btn-alerts').addEventListener('click',()=>toast('3 alertes : 1 facture en retard, 1 livraison, 3 devis à relancer'));
+document.getElementById('devis-print').addEventListener('click',()=>window.print());
+document.getElementById('facture-print').addEventListener('click',()=>window.print());
+document.getElementById('ch-aller').addEventListener('click',()=>{chFormToggle(true);});
+
+// ============ CHANTIERS (formulaire + tableau) ============
+function chFormToggle(show){document.getElementById('ch-form').style.display=show?'block':'none';}
+function chFormReset(){['ch-name','ch-client','ch-detail','ch-budget','ch-benefice','ch-phase'].forEach(id=>document.getElementById(id).value='');document.getElementById('ch-type').value='Maison';document.getElementById('ch-progress').value='0';document.getElementById('ch-status').value='en-cours';}
+document.getElementById('ch-form-close').addEventListener('click',()=>chFormToggle(false));
+document.getElementById('ch-form-save').addEventListener('click',()=>{
+  const c={name:document.getElementById('ch-name').value||'Chantier',client:document.getElementById('ch-client').value,type:document.getElementById('ch-type').value,detail:document.getElementById('ch-detail').value,budget:+document.getElementById('ch-budget').value||0,benefice:+document.getElementById('ch-benefice').value||0,phase:document.getElementById('ch-phase').value,progress:+document.getElementById('ch-progress').value||0,status:document.getElementById('ch-status').value};
+  if(!c.name.trim()){toast('Le nom du chantier est requis');return;}
+  chantiers.push(c);
+  chFormToggle(false);chFormReset();
+  renderChantiersView();refreshAll();toast('Chantier « '+c.name+' » enregistré');
+});
+
+// ============ TOAST ============
+let toastT;function toast(msg){const t=document.getElementById('toast');document.getElementById('toast-msg').textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3000);}
+
+// ============ KPIs (calculés depuis les données) ============
+function updateKPIs(){
+  const enca=finance.filter(f=>f.montant>0).reduce((s,f)=>s+f.montant,0);
+  const dep=-finance.filter(f=>f.montant<0).reduce((s,f)=>s+f.montant,0);
+  const solde=enca-dep;
+  const caTTC=factures.reduce((s,f)=>s+f.lines.reduce((a,l)=>a+l.q*l.pu,0)*1.176,0);
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  set('kpi-ca',fmt(caTTC));
+  set('kpi-enca',fmt(enca));
+  set('kpi-dep',fmt(dep));
+  set('kpi-solde',fmt(solde));
+  set('kpi-ca-sub',factures.length+' facture'+(factures.length>1?'s':''));
+  set('kpi-enca-sub',finance.filter(f=>f.montant>0).length+' virement(s) reçu(s)');
+  set('kpi-dep-sub',finance.filter(f=>f.montant<0).length+' opération(s)');
+}
+// Re-mettre à jour les KPIs à chaque ajout/suppression de ligne de trésorerie
+document.getElementById('fin-save').addEventListener('click',updateKPIs);
+
+// ============ DASHBOARD TABLES (rendus dynamiques) ============
+const PHASE_COLOR={'gros-œuvre':'#FF6B35','2nd-œuvre':'#3B82F6','finitions':'#00C9A7','etude':'#8899A6','livraison':'#F59E0B'};
+function renderDashboard(){
+  // Chantiers
+  const ct=document.getElementById('chantiers-tbody');
+  if(ct){
+    if(chantiers.length){
+      ct.innerHTML=chantiers.map(c=>{
+        const color=PHASE_COLOR[(c.phase||'').toLowerCase().replace(/\s/g,'-')]||'var(--accent3)';
+        const status={'en-cours':'<span class="badge badge-green">En cours</span>',termine:'<span class="badge badge-blue">Terminé</span>','en-attente':'<span class="badge badge-yellow">En attente</span>'}[c.status||'en-cours'];
+        return `<tr><td><strong>${esc(c.name)}</strong><br><span style="font-size:.7rem;color:var(--text-muted)">${esc(c.detail||'')}</span></td><td>${esc(c.client)||'—'}</td><td>${esc(c.phase)||'—'}</td><td style="width:120px"><div class="progress"><div class="progress-fill" style="width:${c.progress||0}%;background:${color}"></div></div><span style="font-size:.65rem;color:var(--text-muted)">${c.progress||0}%</span></td><td>${c.budget?fmt(c.budget):'—'}</td><td>${c.benefice?`<span class="badge badge-green">+${fmt(c.benefice)}</span>`:'—'}</td><td>${status}</td></tr>`;
+      }).join('');
+    }else{ct.innerHTML='<tr><td colspan="7" style="text-align:center;padding:2.5rem;color:var(--text-muted)">— Aucun chantier. Ajoutez un projet pour commencer. —</td></tr>';}
+    const sub=document.getElementById('chantiers-sub');if(sub)sub.textContent=chantiers.length?chantiers.length+' projet'+(chantiers.length>1?'s':'')+' en cours':'Aucun chantier enregistré';
+    document.querySelector('.nav-item[data-view="chantiers"] .n-badge').textContent=chantiers.length;
+  }
+  // Dernières factures (dashboard)
+  const df=document.getElementById('dash-factures');
+  if(df){df.innerHTML=factures.slice(0,5).map(f=>`<tr><td>${f.num}</td><td>${esc(f.client)}</td><td><strong>${fmt(f.lines.reduce((s,l)=>s+l.q*l.pu,0)*1.176)}</strong></td><td>${fcStatusBadge(f.status)}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucune facture —</td></tr>';}
+  // Opérations bancaires (dashboard)
+  const dl=document.getElementById('dash-finance');
+  if(dl){
+    if(finance.length){
+      let cum=0;
+      dl.innerHTML=finance.slice(0,6).map(o=>{cum+=o.montant;const inc=o.montant>0;return `<tr><td>${o.date}</td><td><span class="badge ${inc?'badge-green':'badge-red'}">${inc?'Encaissement':'Dépense'}</span></td><td>${esc(o.desc)}</td><td>${esc(o.chantier)}</td><td style="color:${inc?'var(--success)':'var(--danger)'}">${inc?'+':''}${fmt(o.montant)}</td><td>${fmt(cum)}</td></tr>`;}).join('');
+    }else{dl.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucune opération. Enregistrez vos virements et dépenses. —</td></tr>';}
+  }
+  // Gantt
+  const gw=document.getElementById('gantt-wrap');
+  if(gw){
+    if(chantiers.length){
+      const months='<div style="display:flex;margin-top:.5rem;padding:0 1rem 0 80px;font-size:.65rem;color:var(--text-muted);justify-content:space-between">'+['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sept','Oct','Nov','Déc'].map(m=>'<span>'+m+'</span>').join('')+'</div>';
+      gw.innerHTML=chantiers.map(c=>`<div class="gantt-row"><div class="gantt-label">${esc(c.name)}</div><div class="gantt-track">${(c.gantt||[]).map(b=>`<div class="gantt-bar" style="left:${b.start}%;width:${b.width}%;background:${b.color||'rgba(59,130,246,.4)'};border-radius:4px;color:#fff">${esc(b.label||'')}</div>`).join('')}</div></div>`).join('')+months;
+      const gs=document.getElementById('gantt-sub');if(gs)gs.textContent=chantiers.length+' chantier'+(chantiers.length>1?'s':'')+' planifié'+(chantiers.length>1?'s':'');
+    }else{gw.innerHTML='<p style="text-align:center;color:var(--text-muted);padding:2rem;font-size:.85rem">— Aucun planning. Les chantiers enregistrés apparaîtront ici. —</p>';}
+  }
+  // Maquettes (générées depuis les chantiers)
+  const mg=document.getElementById('maquette-grid');
+  if(mg){
+    const icon=t=>t==='Maison'?'🏠':t==='Villa'?'🏡':t==='Commerce'?'🏪':t==='Bureau'?'🏢':t==='Logement'?'🏘️':'🏗️';
+    mg.innerHTML=chantiers.length?chantiers.map(c=>{
+      const type=(c.type||'').trim();
+      const color=PHASE_COLOR[(c.phase||'').toLowerCase().replace(/\s/g,'-')]||'var(--accent3)';
+      return `<div style="background:var(--bg);border-radius:8px;overflow:hidden;border:1px solid var(--border)">
+        <div style="height:96px;display:flex;align-items:center;justify-content:center;font-size:2.6rem;background:linear-gradient(135deg,#0A1520,#16232e)">${icon(type)}</div>
+        <div style="padding:.75rem;background:var(--card)">
+          <div style="font-weight:700;font-size:.85rem">${esc(c.name)}</div>
+          <div style="font-size:.7rem;color:var(--text-muted);margin-top:2px">${esc(c.detail||type)}</div>
+          <div style="display:flex;justify-content:space-between;margin-top:.5rem;font-size:.7rem"><span style="color:${color}">${esc(c.phase)||'—'}</span><span style="color:var(--success);font-weight:600">${c.benefice?'+'+fmt(c.benefice):'—'}</span></div>
+          <div class="progress" style="margin-top:.5rem"><div class="progress-fill" style="width:${c.progress||0}%;background:${color}"></div></div>
+        </div></div>`;
+    }).join(''):'<div style="background:var(--bg);border-radius:8px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;min-height:120px;color:var(--text-muted);font-size:.85rem;grid-column:1/-1;padding:2rem">— Aucun chantier. Les maquettes de vos projets apparaîtront ici. —</div>';
+    const ms=document.getElementById('maquette-sub');if(ms)ms.textContent=chantiers.length?chantiers.length+' chantier'+(chantiers.length>1?'s':'')+' visualisé'+(chantiers.length>1?'s':''):'Aperçu visuel des chantiers';
+  }
+  // Jalons (timeline)
+  const jw=document.getElementById('jalons-wrap');
+  if(jw){
+    const jalons=(chantiers.find(c=>c.jalons&&c.jalons.length)||{}).jalons;
+    if(jalons&&jalons.length){
+      const js=document.getElementById('jalons-sub');if(js)js.textContent='Suivi — '+(chantiers.find(c=>c.jalons&&c.jalons.length).name||'');
+      jw.innerHTML=jalons.map(j=>`<div class="tl-item ${j.state||'future'}"><div class="tl-date">${esc(j.date)}</div><div class="tl-title">${esc(j.title)}</div><div class="tl-desc">${esc(j.desc||'')}</div></div>`).join('');
+    }else{const js=document.getElementById('jalons-sub');if(js)js.textContent='Suivi des étapes';jw.innerHTML='<p style="text-align:center;color:var(--text-muted);font-size:.85rem">— Aucun jalon. —</p>';}
+  }
+  // Devis en attente (dashboard)
+  const dd=document.getElementById('dash-devis');
+  if(dd){
+    const att=devis.filter(d=>d.status==='en-attente').slice(0,3);
+    dd.innerHTML=att.length?att.map(d=>`<div class="proj-card"><div class="proj-top"><div><div class="proj-name">${esc(d.projet)}</div><div class="proj-client">${esc(d.client)} - ${d.num}</div></div><span class="badge badge-yellow">En attente</span></div><div class="proj-meta"><span>💶 ${fmt(d.lines.reduce((s,l)=>s+l.q*l.pu,0)*1.176)}</span><span>📅 ${d.date.split('-').reverse().join('/')}</span></div></div>`).join(''):'<p style="text-align:center;color:var(--text-muted);padding:2rem;font-size:.85rem">— Aucun devis en attente —</p>';
+  }
+  updateKPIs();
+}
+// Mettre à jour les graphiques dynamiques depuis les données
+function updateDynamicCharts(){
+  // Coûts par phase (depuis le premier chantier ayant des coûts)
+  const cWithCost=chantiers.find(c=>c.couts&&c.couts.length);
+  const cs=document.getElementById('couts-sub');
+  if(costChart){
+    if(cWithCost){
+      if(cs)cs.textContent=cWithCost.name;
+      const phases=cWithCost.couts;
+      costChart.data.labels=phases.map(p=>p.phase);
+      costChart.data.datasets[0].data=phases.map(p=>p.prevu||0);
+      costChart.data.datasets[1].data=phases.map(p=>p.reel||0);
+      costChart.update();
+    }else{
+      if(cs)cs.textContent='Aucun chantier sélectionné';
+      costChart.data.labels=['Gros œuvre','Isolation','Élec/Plomb','Menuiserie','Finitions'];
+      costChart.data.datasets[0].data=[0,0,0,0,0];
+      costChart.data.datasets[1].data=[0,0,0,0,0];
+      costChart.update();
+    }
+  }
+  // Camembert répartition CA (par type de chantier)
+  if(caPie){
+    const byType={};
+    chantiers.forEach(c=>{const t=c.type||'Autre';byType[t]=(byType[t]||0)+(c.budget||0);});
+    const types=Object.keys(byType);
+    const dc=document.querySelector('.donut-center .val');const dl=document.querySelector('.donut-center .lbl');
+    if(types.length){
+      caPie.data.labels=types;
+      caPie.data.datasets[0].data=types.map(t=>byType[t]);
+      caPie.data.datasets[0].backgroundColor=types.map((_,i)=>['#FF6B35','#00C9A7','#3B82F6','#F59E0B','#A855F7'][i%5]);
+      if(dc)dc.textContent=fmt(types.reduce((s,t)=>s+byType[t],0));
+      if(dl)dl.textContent='Total budget';
+      caPie.update();
+    }else{
+      caPie.data.labels=['À répartir'];
+      caPie.data.datasets[0].data=[1];
+      caPie.data.datasets[0].backgroundColor=['#2A3F52'];
+      if(dc)dc.textContent='—';if(dl)dl.textContent='À compléter';
+      caPie.update();
+    }
+  }
+  // Flux de trésorerie (mensuel depuis finance)
+  if(cashflow){
+    const months=new Array(12).fill(0),deps=new Array(12).fill(0);
+    finance.forEach(o=>{
+      const m=parseInt((o.date||'').split('/')[1],10)-1;
+      if(!isNaN(m)&&m>=0&&m<12){if(o.montant>0)months[m]+=o.montant;else deps[m]-=o.montant;}
+    });
+    cashflow.data.datasets[0].data=months.map(v=>Math.round(v/1000));
+    cashflow.data.datasets[1].data=deps.map(v=>Math.round(v/1000));
+    cashflow.update();
+  }
+  // CA mensuel
+  if(revenueChart){
+    const ca=new Array(12).fill(0);
+    factures.forEach(f=>{const m=parseInt((f.date||'').split('-')[1],10)-1;if(!isNaN(m)&&m>=0&&m<12)ca[m]+=f.lines.reduce((s,l)=>s+l.q*l.pu,0)*1.176;});
+    revenueChart.data.datasets[0].data=ca.map(v=>Math.round(v/1000));
+    revenueChart.data.datasets[1].data=ca.map(v=>Math.round(v/1000));
+    revenueChart.update();
+  }
+}
+// Rafraîchir le dashboard + les graphiques + planning + gestion à chaque enregistrement
+function refreshAll(){renderDashboard();renderChantiersView();renderPlanning();renderGestion();syncChantierSelects();updateDynamicCharts();}
+// Remplir les menus « Chantier » partout avec les chantiers réels
+function syncChantierSelects(){
+  ['dv-chantier','fc-chantier','pl-chantier','eq-chantier','fin-chantier'].forEach(id=>{
+    const sel=document.getElementById(id);if(!sel)return;
+    const prev=sel.value;sel.innerHTML='<option value="">— Non lié —</option>'+chantiers.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    if(chantiers.some(c=>c.name===prev))sel.value=prev;
+  });
+}
+document.getElementById('fin-voir').addEventListener('click',()=>switchView('finance'));
+const chAdd=document.getElementById('ch-aller2');if(chAdd)chAdd.addEventListener('click',()=>{switchView('chantiers');chFormToggle(true);});
+
+// ============ PLANNING (chantiers & équipes) ============
+function planFormToggle(show){document.getElementById('plan-form').style.display=show?'block':'none';}
+document.getElementById('planning-add').addEventListener('click',()=>planFormToggle(true));
+document.getElementById('plan-form-close').addEventListener('click',()=>planFormToggle(false));
+document.getElementById('pl-form-save').addEventListener('click',()=>{
+  const ev={title:document.getElementById('pl-title').value,date:document.getElementById('pl-date').value,chantier:document.getElementById('pl-chantier').value,equipe:document.getElementById('pl-equipe').value,desc:document.getElementById('pl-desc').value};
+  if(!ev.title||!ev.date){toast('Titre et Date requis');return;}
+  planningData.push(ev);
+  planFormToggle(false);
+  // Reset form
+  ['pl-title','pl-date','pl-equipe','pl-desc'].forEach(id=>document.getElementById(id).value='');
+  saveData();renderPlanning();toast('Événement planifié');
+});
+function renderPlanning(){
+  const tb=document.getElementById('planning-tbody');
+  if(planningData.length){
+    tb.innerHTML=planningData.map((e,i)=>`<tr><td>${esc(e.date)}</td><td><strong>${esc(e.title)}</strong></td><td>${esc(e.chantier)}</td><td>${esc(e.equipe)}</td><td>${esc(e.desc)}</td><td><button class="line-del" data-pl-del="${i}">✕</button></td></tr>`).join('');
+  }else{
+    tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:2.5rem;color:var(--text-muted)">— Aucun événement planifié. —</td></tr>';
+  }
+}
+document.getElementById('planning-tbody').addEventListener('click',e=>{
+  if(e.target.dataset.plDel!==undefined){
+    planningData.splice(+e.target.dataset.plDel,1);
+    saveData();renderPlanning();toast('Événement supprimé');
+  }
+});
+
+// Vue Chantiers : tableau dynamique + badge
+function chStatusBadge(s){return{ 'en-cours':'<span class="badge badge-green">En cours</span>','en-attente':'<span class="badge badge-yellow">En attente</span>',termine:'<span class="badge badge-blue">Terminé</span>'}[s]||'<span class="badge badge-gray">—</span>';}
+function renderChantiersView(){
+  const tb=document.getElementById('ch-view-tbody');if(!tb)return;
+  if(chantiers.length){
+    tb.innerHTML=chantiers.map((c,i)=>{
+      const color=PHASE_COLOR[(c.phase||'').toLowerCase().replace(/\s/g,'-')]||'var(--accent3)';
+      return `<tr>
+        <td><strong>${esc(c.name)}</strong><br><span style="font-size:.7rem;color:var(--text-muted)">${esc(c.type)}${c.detail?' · '+esc(c.detail):''}</span></td>
+        <td>${esc(c.client)||'—'}</td>
+        <td>${esc(c.phase)||'—'}</td>
+        <td style="width:110px"><div class="progress"><div class="progress-fill" style="width:${c.progress||0}%;background:${color}"></div></div><span style="font-size:.65rem;color:var(--text-muted)">${c.progress||0}%</span></td>
+        <td>${c.budget?fmt(c.budget):'—'}</td>
+        <td>${c.benefice?'<span class="badge badge-green">+'+fmt(c.benefice)+'</span>':'—'}</td>
+        <td>${chStatusBadge(c.status)}</td>
+        <td><button class="line-del" data-ch-del="${i}" title="Supprimer">✕</button></td>
+      </tr>`;
+    }).join('');
+  }else{
+    tb.innerHTML='<tr><td colspan="8" style="text-align:center;padding:2.5rem;color:var(--text-muted)">— Aucun chantier. Cliquez sur « + Nouveau chantier » pour en ajouter un. —</td></tr>';
+  }
+  const badge=document.getElementById('chantiers-count');if(badge)badge.textContent=chantiers.length;
+  const sub=document.getElementById('ch-view-sub');if(sub)sub.textContent=chantiers.length?'Suivi de '+chantiers.length+' chantier'+(chantiers.length>1?'s':''):'Suivi détaillé des projets';
+}
+document.getElementById('ch-view-tbody').addEventListener('click',e=>{
+  if(e.target.dataset.chDel!==undefined){
+    const c=chantiers[+e.target.dataset.chDel];
+    if(confirm('Supprimer le chantier « '+c.name+' » ?')){chantiers.splice(+e.target.dataset.chDel,1);renderChantiersView();refreshAll();toast('Chantier supprimé');}
+  }
+});
+
+// ============ ÉQUIPES & FOURNISSEURS ============
+function eqFormToggle(show){document.getElementById('eq-form').style.display=show?'block':'none';}
+function fouFormToggle(show){document.getElementById('fou-form').style.display=show?'block':'none';}
+document.getElementById('eq-add').addEventListener('click',()=>eqFormToggle(true));
+document.getElementById('eq-form-close').addEventListener('click',()=>eqFormToggle(false));
+document.getElementById('fou-add').addEventListener('click',()=>fouFormToggle(true));
+document.getElementById('fou-form-close').addEventListener('click',()=>fouFormToggle(false));
+document.getElementById('eq-form-save').addEventListener('click',()=>{
+  const eq={name:document.getElementById('eq-name').value,role:document.getElementById('eq-role').value,chantier:document.getElementById('eq-chantier').value,status:document.getElementById('eq-status').value};
+  if(!eq.name){toast('Nom requis');return;}
+  equipes.push(eq);eqFormToggle(false);['eq-name','eq-role'].forEach(id=>document.getElementById(id).value='');
+  saveData();refreshAll();toast('Équipe enregistrée');
+});
+document.getElementById('fou-form-save').addEventListener('click',()=>{
+  const f={name:document.getElementById('fou-name').value,cat:document.getElementById('fou-cat').value,ca:+document.getElementById('fou-ca').value||0,delai:+document.getElementById('fou-delai').value||0};
+  if(!f.name){toast('Nom requis');return;}
+  fournisseurs.push(f);fouFormToggle(false);['fou-name','fou-cat','fou-ca','fou-delai'].forEach(id=>document.getElementById(id).value='');
+  saveData();refreshAll();toast('Fournisseur enregistré');
+});
+function renderGestion(){
+  const te=document.getElementById('eq-tbody');
+  if(te)te.innerHTML=equipes.length?equipes.map((e,i)=>`<tr><td><strong>${esc(e.name)}</strong></td><td>${esc(e.role)||'—'}</td><td>${esc(e.chantier)||'—'}</td><td><span class="badge ${e.status==='conge'?'badge-yellow':'badge-green'}">${esc(e.status)||'actif'}</span></td><td><button class="line-del" data-eq-del="${i}">✕</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucune équipe. —</td></tr>';
+  const tf=document.getElementById('fou-tbody');
+  if(tf)tf.innerHTML=fournisseurs.length?fournisseurs.map((f,i)=>`<tr><td><strong>${esc(f.name)}</strong></td><td>${esc(f.cat)||'—'}</td><td>${f.ca?fmt(f.ca):'—'}</td><td>${f.delai?f.delai+'j':'—'}</td><td><button class="line-del" data-fou-del="${i}">✕</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted)">— Aucun fournisseur. —</td></tr>';
+}
+document.getElementById('eq-tbody').addEventListener('click',e=>{if(e.target.dataset.eqDel!==undefined){equipes.splice(+e.target.dataset.eqDel,1);saveData();refreshAll();toast('Équipe supprimée');}});
+document.getElementById('fou-tbody').addEventListener('click',e=>{if(e.target.dataset.fouDel!==undefined){fournisseurs.splice(+e.target.dataset.fouDel,1);saveData();refreshAll();toast('Fournisseur supprimé');}});
+
+// ============ PARAMETRES ============
+document.getElementById('p-save').addEventListener('click',()=>{saveData();toast('Paramètres enregistrés et sauvegardés');});
+
+// ============ INIT ============
+loadData();
+renderDevis();renderFactures();renderFinance();renderDashboard();renderChantiersView();renderPlanning();renderGestion();syncChantierSelects();
+dvAddLine('Nouveau poste',1,'u',0);fcAddLine('Prestation',1,'forfait',0);
+// Les graphiques seront synchronisés par le 2e bloc de script (après création des Chart).
+</script>
+
+<script>
+// ============ CHARTS (zéro — à alimenter) ============
+const ZERO=[0,0,0,0,0,0,0,0,0,0,0,0];
+const rc=document.getElementById('revenueChart').getContext('2d');
+const revenueChart=new Chart(rc,{
+  type:'bar',
+  data:{
+    labels:['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sept','Oct','Nov','Déc'],
+    datasets:[
+      {label:'CA HT',data:[...ZERO],backgroundColor:'rgba(59,130,246,.5)',borderRadius:3,barPercentage:.6},
+      {label:'CA TTC',data:[...ZERO],type:'line',borderColor:'#FF6B35',backgroundColor:'rgba(255,107,53,.1)',fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#FF6B35'}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#8899A6',font:{size:10}}}},
+    scales:{
+      x:{grid:{color:'rgba(42,63,82,.3)'},ticks:{color:'#8899A6',font:{size:10}}},
+      y:{grid:{color:'rgba(42,63,82,.3)'},ticks:{color:'#8899A6',font:{size:10},callback:v=>v+'k€'}}
+    }
+  }
+});
+
+// CA Pie
+const pc=document.getElementById('caPie').getContext('2d');
+const caPie=new Chart(pc,{
+  type:'doughnut',
+  data:{
+    labels:['À répartir'],
+    datasets:[{data:[1],backgroundColor:['#2A3F52'],borderWidth:0}]
+  },
+  options:{
+    cutout:'72%',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{enabled:false}},
+    animation:{animateRotate:true,duration:800}
+  }
+});
+
+// Cost chart
+const cc=document.getElementById('costChart').getContext('2d');
+const costChart=new Chart(cc,{
+  type:'bar',
+  data:{
+    labels:['Gros œuvre','Isolation','Élec/Plomb','Menuiserie','Finitions'],
+    datasets:[
+      {label:'Prévu',data:[0,0,0,0,0],backgroundColor:'rgba(136,153,166,.3)',borderColor:'#8899A6',borderWidth:1,borderRadius:3,barPercentage:.7},
+      {label:'Réel',data:[0,0,0,0,0],backgroundColor:'rgba(0,201,167,.5)',borderRadius:3,barPercentage:.7}
+    ]
+  },
+  options:{
+    indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#8899A6',font:{size:9},boxWidth:10}}},
+    scales:{
+      x:{grid:{color:'rgba(42,63,82,.3)'},ticks:{color:'#8899A6',font:{size:9},callback:v=>v+'k€'}},
+      y:{grid:{display:false},ticks:{color:'#E8EDF2',font:{size:10}}}
+    }
+  }
+});
+
+// Cashflow
+const cf=document.getElementById('cashflow').getContext('2d');
+cashflow=new Chart(cf,{
+  type:'line',
+  data:{
+    labels:['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sept','Oct','Nov','Déc'],
+    datasets:[
+      {label:'Encaissements',data:[...ZERO],borderColor:'#10B981',backgroundColor:'rgba(16,185,129,.1)',fill:true,tension:.3,pointRadius:3,borderWidth:2},
+      {label:'Dépenses',data:[...ZERO],borderColor:'#EF4444',backgroundColor:'rgba(239,68,68,.1)',fill:true,tension:.3,pointRadius:3,borderWidth:2}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#8899A6',font:{size:10},boxWidth:14}}},
+    scales:{
+      x:{grid:{color:'rgba(42,63,82,.3)'},ticks:{color:'#8899A6',font:{size:10}}},
+      y:{grid:{color:'rgba(42,63,82,.3)'},ticks:{color:'#8899A6',font:{size:10},callback:v=>v+'k€'}}
+    }
+  }
+});
+// Synchronisation initiale des graphiques avec les données (après création des charts)
+if(typeof refreshAll==='function')refreshAll();
+</script>
+</body>
+</html>
